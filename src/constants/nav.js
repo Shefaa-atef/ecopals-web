@@ -1,4 +1,4 @@
-import { Home, Info, Recycle, ShieldCheck, Trash2, Trophy, Users } from 'lucide-react'
+import { Home, Info, Recycle, Shirt, ShieldCheck, Trash2, Trophy, Users } from 'lucide-react'
 
 export const appName = 'Ecopals'
 export const appNameAr = 'إيكوبالز'
@@ -53,6 +53,16 @@ export const mainNavItems = [
     icon: Recycle,
     color: 'var(--challenge-plants)',
     soft: 'var(--challenge-plants-soft)',
+  },
+  {
+    key: 'clothing-game',
+    label: 'Dress Up',
+    labelAr: 'استوديو اللبس',
+    path: '/',
+    hash: 'clothing-game',
+    icon: Shirt,
+    color: 'var(--berry-pink)',
+    soft: 'var(--soft-berry)',
   },
 ]
 

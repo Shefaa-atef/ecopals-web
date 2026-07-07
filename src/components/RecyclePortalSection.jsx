@@ -251,8 +251,8 @@ export default function RecyclePortalSection({ isAr = false }) {
 
       ;[
         { key: 'recycle-challenges',  from: '--soft-peach', to: '--light-leaf'  },
-        { key: 'clothing-game',       from: '--light-leaf', to: '--surface'     },
-        { key: 'match-3-game',        from: '--surface',    to: '--forest-green' },
+        { key: 'clothing-game',       from: '--light-leaf', to: '--pastel-dressing-bg' },
+        { key: 'match-3-game',        from: '--pastel-dressing-bg', to: '--forest-green' },
       ].forEach(({ key, from, to }) => {
         const triggerEl = document.querySelector(`.home-band-prep--${key}`)
         if (!triggerEl) return
@@ -266,8 +266,8 @@ export default function RecyclePortalSection({ isAr = false }) {
               immediateRender: false,
               scrollTrigger: {
                 trigger: triggerEl,
-                start: 'top top',
-                end: 'bottom top',
+                start: 'top bottom',
+                end: 'top top',
                 invalidateOnRefresh: true,
                 scrub: 0.6,
               },

@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Alignment, Fit, Layout, useRive } from '@rive-app/react-canvas'
-import { Minus, Plus, RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react'
+import gsap from 'gsap'
+import { toPng } from 'html-to-image'
+import { Camera, Download, Minus, Plus, RotateCcw, RotateCw, Share2, Shirt, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react'
 import FunTitleReveal from './FunTitleReveal'
 import { playMenuSound } from '../utils/menuAudio'
 import bodyRiveUrl from '../assets/body.riv'
 import armsRiveUrl from '../assets/arms_.riv'
+import cameraIconUrl from '../assets/camera.png'
 import './DressingGameSection.css'
 
 const STATE_MACHINE = 'State Machine 1'
 const PROGRESS_INPUT = 'progress'
-const RIVE_PROGRESS = 100
 const RIVE_MIN_DPR = 2
 const RIVE_MAX_DPR = 3
 const MIN_ITEM_SIZE = 0.12
 const MAX_ITEM_SIZE = 0.78
+const MIN_ROTATION = -180
+const MAX_ROTATION = 180
+const ROTATION_STEP = 15
+const RESTING_PROGRESS = 60
+const HAPPY_PROGRESS = 100
 
 const itemAssets = {
   eightiesHat: new URL('../assets/items/80s hat.svg', import.meta.url).href,
@@ -100,9 +107,17 @@ const copy = {
     smaller: 'Smaller',
     larger: 'Larger',
     size: 'Size',
+    angle: 'Angle',
+    rotateLeft: 'Rotate left',
+    rotateRight: 'Rotate right',
     noSelection: 'Style controls',
     addItem: (label) => `Add ${label}`,
     selectItem: (label) => `Select ${label}`,
+    takePhoto: 'Take a photo',
+    photoAlt: 'Your styled EcoPal',
+    save: 'Save',
+    share: 'Share',
+    closePhoto: 'Close photo',
   },
   ar: {
     kicker: 'استوديو اللبس',
@@ -115,9 +130,17 @@ const copy = {
     smaller: 'تصغير',
     larger: 'تكبير',
     size: 'الحجم',
+    angle: 'الزاوية',
+    rotateLeft: 'تدوير لليسار',
+    rotateRight: 'تدوير لليمين',
     noSelection: 'أدوات التنسيق',
     addItem: (label) => `إضافة ${label}`,
     selectItem: (label) => `اختيار ${label}`,
+    takePhoto: 'التقط صورة',
+    photoAlt: 'إيكوبال بأسلوبك',
+    save: 'حفظ',
+    share: 'مشاركة',
+    closePhoto: 'إغلاق الصورة',
   },
 }
 
@@ -144,7 +167,7 @@ function createPlacedItem(item) {
   }
 }
 
-function DressingRiveLayer({ className, src }) {
+function DressingRiveLayer({ className, progress, src }) {
   const layout = useMemo(() => new Layout({
     alignment: Alignment.Center,
     fit: Fit.Contain,
@@ -167,26 +190,40 @@ function DressingRiveLayer({ className, src }) {
 
     const canvas = rive.canvas
     const container = canvas?.parentElement
-    const observer = container ? new ResizeObserver(resizeLayer) : null
 
     resizeLayer()
+
+    const observer = container ? new ResizeObserver(resizeLayer) : null
     observer?.observe(container)
 
-    const input = rive
-      .stateMachineInputs(STATE_MACHINE)
-      ?.find((stateMachineInput) => stateMachineInput.name === PROGRESS_INPUT)
-
-    if (input) input.value = RIVE_PROGRESS
+    // Re-sync drawing surface when the OS display scaling changes (e.g. moving
+    // the window between monitors with different DPR on Windows/macOS).
+    const dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+    const handleDPRChange = () => resizeLayer()
+    dprQuery.addEventListener('change', handleDPRChange)
 
     const t1 = window.setTimeout(resizeLayer, 80)
     const t2 = window.setTimeout(resizeLayer, 300)
+    const t3 = window.setTimeout(resizeLayer, 800)
 
     return () => {
       observer?.disconnect()
+      dprQuery.removeEventListener('change', handleDPRChange)
       window.clearTimeout(t1)
       window.clearTimeout(t2)
+      window.clearTimeout(t3)
     }
   }, [rive])
+
+  useEffect(() => {
+    const input = rive
+      ?.stateMachineInputs(STATE_MACHINE)
+      ?.find((stateMachineInput) => stateMachineInput.name === PROGRESS_INPUT)
+
+    if (input) {
+      input.value = progress
+    }
+  }, [progress, rive])
 
   return <RiveComponent aria-hidden="true" className={`dressing-rive-layer ${className}`} />
 }
@@ -198,6 +235,91 @@ export default function DressingGameSection({ isAr = false }) {
   const [selectedId, setSelectedId] = useState(null)
   const [movingItem, setMovingItem] = useState(null)
   const [isWardrobeOpen, setIsWardrobeOpen] = useState(false)
+  const [energy, setEnergy] = useState(RESTING_PROGRESS)
+  const energyTweenRef = useRef(null)
+
+  const celebrate = useCallback(() => {
+    energyTweenRef.current?.kill()
+    const proxy = { value: RESTING_PROGRESS }
+    energyTweenRef.current = gsap.timeline()
+      .to(proxy, {
+        duration: 0.35,
+        ease: 'power2.out',
+        value: HAPPY_PROGRESS,
+        onUpdate: () => setEnergy(proxy.value),
+      })
+      .to(proxy, {
+        delay: 0.5,
+        duration: 0.6,
+        ease: 'power2.inOut',
+        value: RESTING_PROGRESS,
+        onUpdate: () => setEnergy(proxy.value),
+      })
+  }, [])
+
+  useEffect(() => () => energyTweenRef.current?.kill(), [])
+
+  const [photo, setPhoto] = useState(null)
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState(false)
+
+  const takePhoto = useCallback(async () => {
+    if (!stageRef.current || isCapturingPhoto) return
+
+    setIsCapturingPhoto(true)
+    setSelectedId(null)
+    playMenuSound('select')
+
+    // wait two frames so the deselect (removes the focus outline ring) is
+    // painted before we capture the stage
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+    try {
+      const dataUrl = await toPng(stageRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        filter: (node) => !node.classList?.contains('dressing-drop-ring'),
+      })
+      setPhoto(dataUrl)
+      playMenuSound('coin')
+    } catch (error) {
+      console.error('Could not capture EcoPal photo', error)
+    } finally {
+      setIsCapturingPhoto(false)
+    }
+  }, [isCapturingPhoto])
+
+  const closePhoto = useCallback(() => {
+    setPhoto(null)
+  }, [])
+
+  const savePhoto = useCallback(() => {
+    if (!photo) return
+
+    const link = document.createElement('a')
+    link.href = photo
+    link.download = 'ecopal-style.png'
+    link.click()
+    playMenuSound('select')
+  }, [photo])
+
+  const sharePhoto = useCallback(async () => {
+    if (!photo) return
+
+    try {
+      const response = await fetch(photo)
+      const blob = await response.blob()
+      const file = new File([blob], 'ecopal-style.png', { type: 'image/png' })
+
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: t.photoAlt })
+        return
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') return
+    }
+
+    savePhoto()
+  }, [photo, savePhoto, t.photoAlt])
 
   const itemByKey = useMemo(() => (
     dressingItems.reduce((items, item) => ({ ...items, [item.key]: item }), {})
@@ -205,6 +327,14 @@ export default function DressingGameSection({ isAr = false }) {
 
   const selectedPlacedItem = placedItems.find((item) => item.id === selectedId)
   const selectedWardrobeItem = selectedPlacedItem ? itemByKey[selectedPlacedItem.itemKey] : null
+
+  const sizeMinPct = Math.round(MIN_ITEM_SIZE * 100)
+  const sizeMaxPct = Math.round(MAX_ITEM_SIZE * 100)
+  const sizeValuePct = Math.round((selectedPlacedItem?.size ?? 0.24) * 100)
+  const sizeFillPct = ((sizeValuePct - sizeMinPct) / (sizeMaxPct - sizeMinPct)) * 100
+
+  const angleValueDeg = selectedPlacedItem?.rotation ?? 0
+  const angleFillPct = ((angleValueDeg - MIN_ROTATION) / (MAX_ROTATION - MIN_ROTATION)) * 100
 
   const addItemToStage = useCallback((item, { closeWardrobe = false } = {}) => {
     playMenuSound('select')
@@ -217,12 +347,13 @@ export default function DressingGameSection({ isAr = false }) {
       const nextItem = createPlacedItem(item)
       setPlacedItems((current) => [...current, nextItem])
       setSelectedId(nextItem.id)
+      celebrate()
     }
 
     if (closeWardrobe) {
       setIsWardrobeOpen(false)
     }
-  }, [placedItems])
+  }, [placedItems, celebrate])
 
   const clearLook = useCallback(() => {
     setPlacedItems([])
@@ -244,6 +375,16 @@ export default function DressingGameSection({ isAr = false }) {
     setPlacedItems((current) => current.map((item) => (
       item.id === selectedId
         ? { ...item, size: clamp(nextSize, MIN_ITEM_SIZE, MAX_ITEM_SIZE) }
+        : item
+    )))
+  }, [selectedId])
+
+  const updateSelectedRotation = useCallback((nextRotation) => {
+    if (!selectedId) return
+
+    setPlacedItems((current) => current.map((item) => (
+      item.id === selectedId
+        ? { ...item, rotation: clamp(nextRotation, MIN_ROTATION, MAX_ROTATION) }
         : item
     )))
   }, [selectedId])
@@ -323,7 +464,9 @@ export default function DressingGameSection({ isAr = false }) {
               onMouseEnter={() => playMenuSound('hover')}
               type="button"
             >
-              <img alt="" aria-hidden="true" draggable="false" src={item.src} />
+              <span className="dressing-item__icon">
+                <img alt="" aria-hidden="true" draggable="false" src={item.src} />
+              </span>
               <span>{label}</span>
             </button>
           )
@@ -365,12 +508,116 @@ export default function DressingGameSection({ isAr = false }) {
       </div>
 
       <div className="dressing-playground">
+        <div className="dressing-fit-panel-wrap">
+          <div className={`dressing-fit-panel${selectedPlacedItem ? '' : ' dressing-fit-panel--empty'}`}>
+            <span className="dressing-fit-panel__label">
+              <span className="dressing-fit-panel__badge">
+                <SlidersHorizontal aria-hidden="true" size={18} />
+              </span>
+              {selectedWardrobeItem ? (isAr ? selectedWardrobeItem.labelAr : selectedWardrobeItem.label) : t.noSelection}
+            </span>
+            <div className="dressing-size-controls">
+              <button
+                aria-label={t.smaller}
+                className="dressing-ctrl-btn dressing-ctrl-btn--minus"
+                disabled={!selectedPlacedItem}
+                onClick={() => updateSelectedSize((selectedPlacedItem?.size ?? 0.24) - 0.04)}
+                type="button"
+              >
+                <Minus aria-hidden="true" size={20} />
+              </button>
+              <label className="dressing-size-slider">
+                <span className="dressing-slider-row">
+                  <span>{t.size}</span>
+                  <span className="dressing-slider-value">{sizeValuePct}%</span>
+                </span>
+                <input
+                  disabled={!selectedPlacedItem}
+                  max={sizeMaxPct}
+                  min={sizeMinPct}
+                  onChange={(event) => updateSelectedSize(Number(event.target.value) / 100)}
+                  style={{ '--fill': `${sizeFillPct}%` }}
+                  type="range"
+                  value={sizeValuePct}
+                />
+              </label>
+              <button
+                aria-label={t.larger}
+                className="dressing-ctrl-btn dressing-ctrl-btn--plus"
+                disabled={!selectedPlacedItem}
+                onClick={() => updateSelectedSize((selectedPlacedItem?.size ?? 0.24) + 0.04)}
+                type="button"
+              >
+                <Plus aria-hidden="true" size={20} />
+              </button>
+              <button
+                aria-label={t.remove}
+                className="dressing-fit-panel__danger"
+                disabled={!selectedPlacedItem}
+                onClick={removeSelectedItem}
+                type="button"
+              >
+                <Trash2 aria-hidden="true" size={20} />
+              </button>
+            </div>
+            <div className="dressing-size-controls dressing-angle-controls">
+              <button
+                aria-label={t.rotateLeft}
+                className="dressing-ctrl-btn dressing-ctrl-btn--rotate"
+                disabled={!selectedPlacedItem}
+                onClick={() => updateSelectedRotation((selectedPlacedItem?.rotation ?? 0) - ROTATION_STEP)}
+                type="button"
+              >
+                <RotateCcw aria-hidden="true" size={20} />
+              </button>
+              <label className="dressing-size-slider">
+                <span className="dressing-slider-row">
+                  <span>{t.angle}</span>
+                  <span className="dressing-slider-value">{angleValueDeg}°</span>
+                </span>
+                <input
+                  disabled={!selectedPlacedItem}
+                  max={MAX_ROTATION}
+                  min={MIN_ROTATION}
+                  onChange={(event) => updateSelectedRotation(Number(event.target.value))}
+                  style={{ '--fill': `${angleFillPct}%` }}
+                  type="range"
+                  value={angleValueDeg}
+                />
+              </label>
+              <button
+                aria-label={t.rotateRight}
+                className="dressing-ctrl-btn dressing-ctrl-btn--rotate"
+                disabled={!selectedPlacedItem}
+                onClick={() => updateSelectedRotation((selectedPlacedItem?.rotation ?? 0) + ROTATION_STEP)}
+                type="button"
+              >
+                <RotateCw aria-hidden="true" size={20} />
+              </button>
+            </div>
+            <button className="dressing-fit-panel__clear" type="button" onClick={clearLook}>
+              <RotateCcw aria-hidden="true" size={20} />
+              <span>{t.reset}</span>
+            </button>
+          </div>
+
+          <button
+            aria-label={t.takePhoto}
+            className="dressing-camera-button"
+            disabled={isCapturingPhoto}
+            onClick={takePhoto}
+            type="button"
+          >
+            <img alt="" aria-hidden="true" draggable="false" src={cameraIconUrl} />
+          </button>
+        </div>
+
         <div className="dressing-stage-wrap">
           <div className="dressing-ecopal-stage" ref={stageRef} onPointerDown={handleStagePointerDown}>
             <span className="dressing-drop-ring" aria-hidden="true" />
             <div className="dressing-rive-stage">
-              <DressingRiveLayer className="dressing-rive-layer--body" src={bodyRiveUrl} />
-              <DressingRiveLayer className="dressing-rive-layer--arms" src={armsRiveUrl} />
+              <DressingRiveLayer className="dressing-rive-layer--body" progress={energy} src={bodyRiveUrl} />
+              <DressingRiveLayer className="dressing-rive-layer--arms" progress={energy} src={armsRiveUrl} />
             </div>
 
             {placedItems.map((placedItem) => {
@@ -399,61 +646,15 @@ export default function DressingGameSection({ isAr = false }) {
               )
             })}
           </div>
-
-          <div className={`dressing-fit-panel${selectedPlacedItem ? '' : ' dressing-fit-panel--empty'}`}>
-            <span className="dressing-fit-panel__label">
-              <SlidersHorizontal aria-hidden="true" size={18} />
-              {selectedWardrobeItem ? (isAr ? selectedWardrobeItem.labelAr : selectedWardrobeItem.label) : t.noSelection}
-            </span>
-            <div className="dressing-size-controls">
-              <button
-                aria-label={t.smaller}
-                disabled={!selectedPlacedItem}
-                onClick={() => updateSelectedSize((selectedPlacedItem?.size ?? 0.24) - 0.04)}
-                type="button"
-              >
-                <Minus aria-hidden="true" size={18} />
-              </button>
-              <label className="dressing-size-slider">
-                <span>{t.size}</span>
-                <input
-                  disabled={!selectedPlacedItem}
-                  max={Math.round(MAX_ITEM_SIZE * 100)}
-                  min={Math.round(MIN_ITEM_SIZE * 100)}
-                  onChange={(event) => updateSelectedSize(Number(event.target.value) / 100)}
-                  type="range"
-                  value={Math.round((selectedPlacedItem?.size ?? 0.24) * 100)}
-                />
-              </label>
-              <button
-                aria-label={t.larger}
-                disabled={!selectedPlacedItem}
-                onClick={() => updateSelectedSize((selectedPlacedItem?.size ?? 0.24) + 0.04)}
-                type="button"
-              >
-                <Plus aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label={t.remove}
-                className="dressing-fit-panel__danger"
-                disabled={!selectedPlacedItem}
-                onClick={removeSelectedItem}
-                type="button"
-              >
-                <Trash2 aria-hidden="true" size={18} />
-              </button>
-            </div>
-            <button className="dressing-fit-panel__clear" type="button" onClick={clearLook}>
-              <RotateCcw aria-hidden="true" size={18} />
-              <span>{t.reset}</span>
-            </button>
-          </div>
         </div>
 
         <aside className="dressing-wardrobe dressing-wardrobe--dock" aria-label={t.wardrobe}>
           <div className="dressing-wardrobe__head">
-            <Shirt aria-hidden="true" size={20} />
+            <span className="dressing-wardrobe__badge">
+              <Shirt aria-hidden="true" size={18} />
+            </span>
             <span>{t.wardrobe}</span>
+            <span className="dressing-wardrobe__count" aria-hidden="true">{dressingItems.length}</span>
           </div>
           <WardrobeGrid />
         </aside>
@@ -470,6 +671,15 @@ export default function DressingGameSection({ isAr = false }) {
           >
             <Shirt aria-hidden="true" size={22} />
             <span>{t.wardrobe}</span>
+          </button>
+          <button
+            className="dressing-mobile-closet-button dressing-mobile-camera-button"
+            disabled={isCapturingPhoto}
+            onClick={takePhoto}
+            type="button"
+          >
+            <Camera aria-hidden="true" size={20} />
+            <span>{t.takePhoto}</span>
           </button>
           <button className="dressing-reset dressing-reset--mobile" type="button" onClick={clearLook}>
             <RotateCcw aria-hidden="true" size={18} />
@@ -494,14 +704,51 @@ export default function DressingGameSection({ isAr = false }) {
           >
             <div className="dressing-closet-sheet__head">
               <span>
-                <Shirt aria-hidden="true" size={20} />
+                <span className="dressing-wardrobe__badge">
+                  <Shirt aria-hidden="true" size={18} />
+                </span>
                 {t.wardrobe}
+                <span className="dressing-wardrobe__count" aria-hidden="true">{dressingItems.length}</span>
               </span>
               <button aria-label={t.close} type="button" onClick={() => setIsWardrobeOpen(false)}>
                 <X aria-hidden="true" size={20} />
               </button>
             </div>
             <WardrobeGrid inSheet />
+          </motion.div>
+        </div>
+      )}
+
+      {photo && (
+        <div className="dressing-photo-overlay" role="presentation" onMouseDown={closePhoto}>
+          <motion.div
+            aria-label={t.photoAlt}
+            aria-modal="true"
+            className="dressing-polaroid"
+            initial={{ opacity: 0, y: 30, scale: 0.9, rotate: -3 }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotate: -2 }}
+            exit={{ opacity: 0, y: 30, scale: 0.9 }}
+            onMouseDown={(event) => event.stopPropagation()}
+            role="dialog"
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+          >
+            <button aria-label={t.closePhoto} className="dressing-polaroid__close" onClick={closePhoto} type="button">
+              <X aria-hidden="true" size={18} />
+            </button>
+            <div className="dressing-polaroid__frame">
+              <img alt={t.photoAlt} className="dressing-polaroid__img" src={photo} />
+            </div>
+            <div className="dressing-polaroid__caption">{t.photoAlt}</div>
+            <div className="dressing-polaroid__actions">
+              <button className="dressing-polaroid__action" onClick={savePhoto} type="button">
+                <Download aria-hidden="true" size={18} />
+                <span>{t.save}</span>
+              </button>
+              <button className="dressing-polaroid__action" onClick={sharePhoto} type="button">
+                <Share2 aria-hidden="true" size={18} />
+                <span>{t.share}</span>
+              </button>
+            </div>
           </motion.div>
         </div>
       )}

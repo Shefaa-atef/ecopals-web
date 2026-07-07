@@ -489,7 +489,64 @@ const MONEY_ICONS = [
   },
 ]
 
-export const ICON_SETS = [NATURE_ICONS, FACE_ICONS, COMM_ICONS, RECYCLE_ICONS, MONEY_ICONS]
+const CLOTHING_ICONS = [
+  {
+    id: 'dress-shirt',
+    element: (
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <path d="M14 8 L4 14 L9 23 L14 19 L14 40 L30 40 L30 19 L35 23 L40 14 L30 8 C30 8 27 13 22 13 C17 13 14 8 14 8Z" fill="var(--ocean-blue)" stroke="var(--ink-brown)" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M18 9 C18 9 19.5 13.5 22 13.5 C24.5 13.5 26 9 26 9" stroke="var(--ink-brown)" strokeWidth="1.5" fill="none"/>
+      </svg>
+    ),
+  },
+  {
+    id: 'dress-crown',
+    element: (
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <path d="M8 30 L8 16 L15 22 L22 9 L29 22 L36 16 L36 30 Z" fill="var(--golden-yellow)" stroke="var(--ink-brown)" strokeWidth="2" strokeLinejoin="round"/>
+        <rect x="8" y="30" width="28" height="6" rx="1.5" fill="var(--golden-yellow)" stroke="var(--ink-brown)" strokeWidth="2"/>
+        <circle cx="15" cy="20" r="2" fill="var(--berry-pink)"/>
+        <circle cx="22" cy="14" r="2" fill="var(--soft-berry)"/>
+        <circle cx="29" cy="20" r="2" fill="var(--berry-pink)"/>
+      </svg>
+    ),
+  },
+  {
+    id: 'dress-bow',
+    element: (
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <path d="M22 22 L8 12 C6 11 4 13 5 16 L10 22 L5 28 C4 31 6 33 8 32 Z" fill="var(--berry-pink)" stroke="var(--ink-brown)" strokeWidth="1.8" strokeLinejoin="round"/>
+        <path d="M22 22 L36 12 C38 11 40 13 39 16 L34 22 L39 28 C40 31 38 33 36 32 Z" fill="var(--berry-pink)" stroke="var(--ink-brown)" strokeWidth="1.8" strokeLinejoin="round"/>
+        <circle cx="22" cy="22" r="4.5" fill="var(--soft-berry)" stroke="var(--ink-brown)" strokeWidth="1.8"/>
+      </svg>
+    ),
+  },
+  {
+    id: 'dress-bag',
+    element: (
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <path d="M10 18 C10 11.5 14.5 7 22 7 C29.5 7 34 11.5 34 18" stroke="var(--ink-brown)" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
+        <rect x="7" y="18" width="30" height="21" rx="4" fill="var(--lavender)" stroke="var(--ink-brown)" strokeWidth="2"/>
+        <circle cx="22" cy="27" r="2.5" fill="var(--ink-brown)"/>
+      </svg>
+    ),
+  },
+  {
+    id: 'dress-watch',
+    element: (
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <rect x="4" y="18" width="8" height="8" rx="2" fill="#9fd17a" stroke="var(--ink-brown)" strokeWidth="1.5"/>
+        <rect x="32" y="18" width="8" height="8" rx="2" fill="#9fd17a" stroke="var(--ink-brown)" strokeWidth="1.5"/>
+        <circle cx="22" cy="22" r="12" fill="var(--sky-cyan)" stroke="var(--ink-brown)" strokeWidth="2"/>
+        <circle cx="22" cy="22" r="8" fill="white" stroke="var(--ink-brown)" strokeWidth="1.2"/>
+        <line x1="22" y1="22" x2="22" y2="17" stroke="var(--ink-brown)" strokeWidth="1.6" strokeLinecap="round"/>
+        <line x1="22" y1="22" x2="26" y2="24" stroke="var(--ink-brown)" strokeWidth="1.6" strokeLinecap="round"/>
+      </svg>
+    ),
+  },
+]
+
+export const ICON_SETS = [NATURE_ICONS, FACE_ICONS, COMM_ICONS, RECYCLE_ICONS, MONEY_ICONS, CLOTHING_ICONS]
 
 export const SECTION_TO_SET = {
   home: 0,
@@ -497,6 +554,6 @@ export const SECTION_TO_SET = {
   community: 2,
   challenges: 3,
   'recycle-portal': 4,
-  'clothing-game': 1,
+  'clothing-game': 5,
   'match-3-game': 1,
 }

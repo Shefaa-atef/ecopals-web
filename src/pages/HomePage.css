@@ -893,7 +893,7 @@
 }
 
 .home-band-prep--clothing-game {
-  --prep-bg: var(--surface);
+  --prep-bg: var(--pastel-dressing-bg);
   --prep-text: #243526;
   --prep-accent: var(--golden-yellow);
 }
