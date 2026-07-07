@@ -280,7 +280,7 @@ export default function HomePage() {
                         className="challenge-coin"
                         ref={(node) => { coinRefs.current[flatIndex] = node }}
                       >
-                        <img alt="" draggable="false" src={coinUrl} />
+                        <img alt="" draggable="false" loading="lazy" src={coinUrl} />
                       </div>
                       <div
                         className="challenge-photo__card"

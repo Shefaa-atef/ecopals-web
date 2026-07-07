@@ -1,10 +1,10 @@
-import tileCatUrl     from '../../assets/match3/tile_cat.png'
-import tileDuckUrl    from '../../assets/match3/tile_duck.png'
-import tileEcopalsUrl from '../../assets/match3/tile_ecopals.png'
-import tileSunUrl     from '../../assets/match3/tile_sun.png'
-import tileTrashUrl   from '../../assets/match3/tile_trash.png'
-import tileTreeUrl    from '../../assets/match3/tile_tree.png'
-import tileWaterUrl   from '../../assets/match3/tile_water.png'
+import tileCatUrl     from '../../assets/match3/tile_cat.webp'
+import tileDuckUrl    from '../../assets/match3/tile_duck.webp'
+import tileEcopalsUrl from '../../assets/match3/tile_ecopals.webp'
+import tileSunUrl     from '../../assets/match3/tile_sun.webp'
+import tileTrashUrl   from '../../assets/match3/tile_trash.webp'
+import tileTreeUrl    from '../../assets/match3/tile_tree.webp'
+import tileWaterUrl   from '../../assets/match3/tile_water.webp'
 
 // ── Grid ──────────────────────────────────────────────────────────────────────
 export const COLS      = 8

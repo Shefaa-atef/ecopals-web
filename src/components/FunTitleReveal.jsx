@@ -26,16 +26,19 @@ export default function FunTitleReveal({
   amount = 0.5,
   className,
   delay = 0,
+  eager = false,
   text,
 }) {
   const tokens = String(text ?? '').split(/(\s+)/).filter(Boolean)
+  const revealProps = eager
+    ? { animate: 'visible' }
+    : { viewport: { once: true, amount }, whileInView: 'visible' }
 
   return (
     <motion.span
       className={['fun-title-reveal', className].filter(Boolean).join(' ')}
       initial="hidden"
-      viewport={{ once: true, amount }}
-      whileInView="visible"
+      {...revealProps}
       variants={{
         hidden: {},
         visible: {

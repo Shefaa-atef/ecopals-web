@@ -7,16 +7,45 @@ import Layout from './components/Layout'
 import LoadingScreen from './components/LoadingScreen'
 import logoUrl from './assets/logo@4x.png'
 
-const HomePage = lazy(() => import('./pages/HomePage'))
-const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
-const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'))
-const Match3Page = lazy(() => import('./pages/Match3Page'))
+const pageLoaders = {
+  '/': () => import('./pages/HomePage'),
+  '/policies': () => import('./pages/PrivacyPage'),
+  '/delete-account': () => import('./pages/DeleteAccountPage'),
+  '/match-3': () => import('./pages/Match3Page'),
+}
+
+const HomePage = lazy(pageLoaders['/'])
+const PrivacyPage = lazy(pageLoaders['/policies'])
+const DeleteAccountPage = lazy(pageLoaders['/delete-account'])
+const Match3Page = lazy(pageLoaders['/match-3'])
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+
+// Keeps the loading screen visible until its own entrance animation has had
+// time to play AND the destination page's code has actually finished
+// downloading, so Layout never mounts with an empty <main> (Suspense
+// fallback={null}) while the page chunk is still in flight.
+const MIN_LOADING_MS = 1800
 
 function App() {
   const [loading, setLoading] = useState(true)
   const [route, setRoute] = useState(() => getRouteState())
   const didCheckInitialHashRef = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+    const loadPage = pageLoaders[route.path] ?? (() => Promise.resolve())
+    const minDelay = new Promise((resolve) => setTimeout(resolve, MIN_LOADING_MS))
+
+    Promise.all([minDelay, loadPage()]).then(() => {
+      if (!cancelled) setLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+    // Only the initial route matters here — this runs once to gate the boot loading screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     document.title = appName
@@ -91,7 +120,7 @@ function App() {
   return (
     <LanguageProvider>
       <AnimatePresence>
-        {loading && <LoadingScreen key="loading" onDone={() => setLoading(false)} />}
+        {loading && <LoadingScreen key="loading" />}
       </AnimatePresence>
       {!loading && (
         <Layout route={route} onNavigate={handleNavigate}>

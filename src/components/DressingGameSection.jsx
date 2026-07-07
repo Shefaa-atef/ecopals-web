@@ -8,7 +8,7 @@ import FunTitleReveal from './FunTitleReveal'
 import { playMenuSound } from '../utils/menuAudio'
 import bodyRiveUrl from '../assets/body.riv'
 import armsRiveUrl from '../assets/arms_.riv'
-import cameraIconUrl from '../assets/camera.png'
+import cameraIconUrl from '../assets/camera.webp'
 import './DressingGameSection.css'
 
 const STATE_MACHINE = 'State Machine 1'
@@ -494,7 +494,7 @@ export default function DressingGameSection({ isAr = false }) {
           <span>{t.kicker}</span>
         </motion.p>
         <h2 className="dressing-title" id="clothing-game-title">
-          <FunTitleReveal text={t.title} delay={0.08} />
+          <FunTitleReveal eager text={t.title} delay={0.08} />
         </h2>
         <motion.p
           className="dressing-subtitle"

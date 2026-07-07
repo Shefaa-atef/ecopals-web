@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useLang } from '../context/LanguageContext'
 import logoUrl from '../assets/logo@4x.png'
@@ -13,13 +12,11 @@ function LeafSvg({ fill }) {
   )
 }
 
-export default function LoadingScreen({ onDone }) {
+// Visible duration is controlled by the parent (App): it unmounts this
+// component once the destination page's code has finished loading, so
+// there's no internal timer here.
+export default function LoadingScreen() {
   const { isAr } = useLang()
-
-  useEffect(() => {
-    const t = setTimeout(onDone, 2400)
-    return () => clearTimeout(t)
-  }, [onDone])
 
   return (
     <motion.div
