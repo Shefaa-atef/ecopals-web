@@ -626,7 +626,7 @@
 }
 
 .challenges-phone-anchor {
-  --phone-route-offset-y: 360;
+  --phone-route-offset-y: -260;
 
   position: absolute;
   top: 140%;

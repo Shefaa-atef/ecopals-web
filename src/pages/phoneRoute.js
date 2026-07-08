@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 export const MODEL_POSES = {
   landscape: {
@@ -105,7 +106,23 @@ function readModelPose(anchor) {
   }, {})
 }
 
-function readAnchorPose(anchor) {
+// --phone-route-offset-y only ever changes at CSS breakpoints (never set via
+// the data-phone-route-offset-y attribute), so re-reading it with
+// getComputedStyle on every anchor on every scroll frame is pure waste and
+// forces a style recalc during scroll. Cache it per anchor and only
+// re-resolve when the caller invalidates the cache (on resize).
+function readOffsetY(anchor, offsetYCache) {
+  if (offsetYCache.has(anchor)) return offsetYCache.get(anchor)
+
+  const value = anchor.dataset.phoneRouteOffsetY != null
+    ? readNumber(anchor.dataset.phoneRouteOffsetY, 0)
+    : readCssNumber(anchor, '--phone-route-offset-y', 0)
+
+  offsetYCache.set(anchor, value)
+  return value
+}
+
+function readAnchorPose(anchor, offsetYCache) {
   const rect = anchor.getBoundingClientRect()
   const scrollTop = window.scrollY
 
@@ -115,13 +132,119 @@ function readAnchorPose(anchor) {
     cssRotate: readNumber(anchor.dataset.phoneRotate, 0),
     height: rect.height,
     model: readModelPose(anchor),
-    offsetY: readNumber(anchor.dataset.phoneRouteOffsetY, readCssNumber(anchor, '--phone-route-offset-y', 0)),
+    offsetY: readOffsetY(anchor, offsetYCache),
     opacity: readNumber(anchor.dataset.phoneOpacity, 1),
     screenProgress: readScreenProgress(anchor),
     width: rect.width,
     x: rect.left + rect.width * 0.5,
     y: rect.top + rect.height * 0.5,
   }
+}
+
+function getPinBounds(anchorEl) {
+  const triggers = ScrollTrigger.getAll()
+
+  for (let i = 0; i < triggers.length; i += 1) {
+    const st = triggers[i]
+    const pinnedEl = st.pin
+
+    if (
+      pinnedEl &&
+      (pinnedEl === anchorEl || pinnedEl.contains(anchorEl)) &&
+      Number.isFinite(st.start) &&
+      Number.isFinite(st.end) &&
+      st.end > st.start
+    ) {
+      return { start: st.start, end: st.end }
+    }
+  }
+
+  return null
+}
+
+// Every other anchor (hero, community — anything not GSAP-pinned) is a single
+// point in the document, so lerpPhonePose only ever produces that exact pose
+// at one specific scroll pixel; for the entire rest of that section's height
+// the phone is mid-blend toward whichever neighboring anchor is next, and
+// never actually shows its own declared pose. Hold it instead for a window
+// centered on the section's own midpoint, expressed directly in anchor units
+// (i.e. already comparable to viewportCenter, unlike pinBounds below which
+// are raw scrollY thresholds).
+//
+// Kept narrow (35%-65%, not e.g. 18%-82%) on purpose: every non-held pixel
+// between two anchors is lerp'd every scroll frame, so the size of that gap
+// is also the size of the window the carefully-tuned per-handoff easing
+// curves (isChallengesHandoff, isRecyclePortalHandoff, etc. below) have to
+// work with. Shrinking those gaps too aggressively compresses that whole
+// choreography into fewer scroll pixels, which makes the one-frame render
+// lag inherent to any rAF-driven scroll animation cover a much bigger
+// fraction of the transition — visible as a "jump" during fast scrolling
+// even though the same lag is imperceptible at a slow scroll speed.
+function getSectionHoldRange(anchorEl) {
+  const section = anchorEl.closest('section') ?? anchorEl
+  const rect = section.getBoundingClientRect()
+  const sectionTop = rect.top + window.scrollY
+  const start = sectionTop + rect.height * 0.35
+  const end = sectionTop + rect.height * 0.65
+
+  return end > start ? { start, end, pinEnd: null } : null
+}
+
+// Sections pinned by ScrollTrigger (about/challenges/recycle-portal) freeze their
+// DOM rect in the viewport while window.scrollY keeps advancing, so a live
+// getBoundingClientRect() + scrollY reading drifts continuously for the whole
+// pinned scroll range instead of staying put. Anchor such elements to GSAP's own
+// stable start/end scroll positions instead, as a matching entry + exit pair with
+// identical poses — that holds the section's pose for its entire pin duration and
+// only resumes lerping toward the next anchor once the pin actually releases.
+function getHoldRange(anchorEl) {
+  const pinBounds = getPinBounds(anchorEl)
+  if (!pinBounds) return getSectionHoldRange(anchorEl)
+
+  const halfViewport = window.innerHeight * 0.5
+  return {
+    start: pinBounds.start + halfViewport,
+    end: pinBounds.end + halfViewport,
+    pinStart: pinBounds.start,
+    pinEnd: pinBounds.end,
+  }
+}
+
+// Once scroll passes the pin's end, the element un-pins and returns to normal
+// document flow, so its live rect starts drifting away again immediately (it's
+// no longer glued to the viewport). The exit pose needs to stay frozen at what
+// the section looked like right as the pin released, so we cache the live
+// reading and reuse that snapshot once we're past it, instead of re-measuring
+// a rect that's no longer parked.
+//
+// Only cache while scroll is genuinely INSIDE [pinStart, pinEnd] — GSAP only
+// applies position:fixed during that window, so that's the only time a live
+// read reflects the pinned on-screen position. Caching on every read up to
+// pinEnd (as opposed to strictly within [pinStart, pinEnd]) would also cache
+// reads taken before the pin even starts — e.g. at page load, scrollY is 0
+// for every pin on the page, however far down. If the user then scrolls fast
+// enough to jump clean over a pin's active range in a single frame (no read
+// ever lands inside it), that stale pre-pin reading — the element's natural,
+// unpinned position, not its pinned one — gets reused as the "frozen" exit
+// pose, producing a wildly wrong position/size for the rest of the session.
+function expandAnchorPose(anchorEl, pinRectCache, offsetYCache) {
+  const holdRange = getHoldRange(anchorEl)
+
+  if (!holdRange) return [readAnchorPose(anchorEl, offsetYCache)]
+
+  const isPinned = holdRange.pinStart != null
+  const isPastPin = isPinned && window.scrollY > holdRange.pinEnd
+  const isWithinPin = isPinned && !isPastPin && window.scrollY >= holdRange.pinStart
+  const pose = isPastPin
+    ? pinRectCache.get(anchorEl) ?? readAnchorPose(anchorEl, offsetYCache)
+    : readAnchorPose(anchorEl, offsetYCache)
+
+  if (isWithinPin) pinRectCache.set(anchorEl, pose)
+
+  return [
+    { ...pose, anchor: holdRange.start },
+    { ...pose, anchor: holdRange.end },
+  ]
 }
 
 function lerpModelPose(from, to, progress) {
@@ -217,6 +340,8 @@ export function usePhoneRoute(routeKey) {
   const timeoutRef = useRef(null)
 
   useEffect(() => {
+    const pinRectCache = new WeakMap()
+    let offsetYCache = new WeakMap()
     const delayedReadTimeouts = []
     const runScheduledRead = () => {
       if (rafRef.current) {
@@ -234,7 +359,7 @@ export function usePhoneRoute(routeKey) {
 
     function readRoute() {
       const anchors = [...document.querySelectorAll('.phone-scene-anchor')]
-        .map(readAnchorPose)
+        .flatMap((anchorEl) => expandAnchorPose(anchorEl, pinRectCache, offsetYCache))
         .filter((anchor) => anchor.width > 0 && anchor.height > 0)
         .sort((a, b) => a.anchor - b.anchor)
 
@@ -286,9 +411,14 @@ export function usePhoneRoute(routeKey) {
       timeoutRef.current = window.setTimeout(runScheduledRead, 80)
     }
 
+    function handleResize() {
+      offsetYCache = new WeakMap()
+      scheduleRead()
+    }
+
     readRoute()
     window.addEventListener('scroll', scheduleRead, { passive: true })
-    window.addEventListener('resize', scheduleRead)
+    window.addEventListener('resize', handleResize)
     window.addEventListener('hashchange', scheduleRead)
     window.addEventListener('load', scheduleRead)
     window.addEventListener('phone-route-refresh', scheduleRead)
@@ -312,7 +442,7 @@ export function usePhoneRoute(routeKey) {
       })
 
       window.removeEventListener('scroll', scheduleRead)
-      window.removeEventListener('resize', scheduleRead)
+      window.removeEventListener('resize', handleResize)
       window.removeEventListener('hashchange', scheduleRead)
       window.removeEventListener('load', scheduleRead)
       window.removeEventListener('phone-route-refresh', scheduleRead)

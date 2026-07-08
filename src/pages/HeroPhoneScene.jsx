@@ -24,7 +24,19 @@ const DEFAULT_PHONE_MODEL_POSE = {
   floatAmount: 1,
 }
 
-const PHONE_CANVAS_DPR = [2, 3]
+// Capped from the previous [2,3] — that forced 2x-3x supersampling on every
+// resize (see below), which is expensive without being visibly necessary.
+const PHONE_CANVAS_DPR = [1, 2]
+// react-three-fiber's Canvas defaults its wrapper div to pointer-events: auto
+// (inline style, so it wins over the pointer-events: none cascading down from
+// .hero-phone) since it normally needs to receive raycasting events. This
+// scene has no clickable 3D content — the only interactive part is the
+// separate .hero-phone-hit-area button — so the canvas itself should never
+// intercept clicks. Without this, the fixed-position canvas silently blocks
+// clicks on whatever page content it happens to sit over, including after it
+// fades out: it stays parked at its last screen position (position: fixed)
+// once scrolled past the phone's final anchor, rather than unmounting.
+const PHONE_CANVAS_STYLE = { pointerEvents: 'none' }
 
 export default function HeroPhoneScene({ modelPose = DEFAULT_PHONE_MODEL_POSE, screenContent = 'earthie-video' }) {
   const depthMotion = modelPose.depthMotion ?? 0
@@ -37,6 +49,7 @@ export default function HeroPhoneScene({ modelPose = DEFAULT_PHONE_MODEL_POSE, s
       className="hero-phone-canvas"
       dpr={PHONE_CANVAS_DPR}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+      style={PHONE_CANVAS_STYLE}
     >
       <ambientLight intensity={1.25} />
       <directionalLight color="#fff1c7" intensity={2.3} position={[1.8, 3.4, 4]} />
