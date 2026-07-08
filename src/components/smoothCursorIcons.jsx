@@ -556,4 +556,5 @@ export const SECTION_TO_SET = {
   'recycle-portal': 4,
   'clothing-game': 5,
   'match-3-game': 1,
+  footer: 0,
 }

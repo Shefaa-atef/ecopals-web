@@ -17,7 +17,7 @@ export default function Footer({ onNavigate }) {
   }
 
   return (
-    <footer className={`site-footer${isAr ? ' site-footer--ar' : ''}`} dir={isAr ? 'rtl' : 'ltr'}>
+    <footer className={`site-footer${isAr ? ' site-footer--ar' : ''}`} dir={isAr ? 'rtl' : 'ltr'} id="footer">
       <section className="footer-download" aria-labelledby="footer-download-title">
         <div className="footer-brand-lockup">
           <span className="footer-logo-shell" aria-hidden="true">

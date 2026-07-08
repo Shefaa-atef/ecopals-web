@@ -111,13 +111,23 @@ export default function SmoothCursor() {
   }, [])
 
   useEffect(() => {
-    const SECTION_ORDER = ['home', 'game', 'community', 'challenges', 'recycle-portal', 'clothing-game', 'match-3-game']
+    const SECTION_ORDER = ['home', 'game', 'community', 'challenges', 'recycle-portal', 'clothing-game', 'match-3-game', 'footer']
     let currentSet = -1
 
     function getActiveSet() {
+      // The footer is shorter than half the viewport, so the viewport's
+      // midpoint can never cross its top edge (the usual "which section is
+      // active" rule below) — even scrolled all the way down. Detect
+      // bottom-of-page directly instead.
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+      if (atBottom && document.getElementById('footer')) {
+        return SECTION_TO_SET.footer ?? 0
+      }
+
       const scrollMid = window.scrollY + window.innerHeight * 0.5
       let activeId = SECTION_ORDER[0]
       for (const id of SECTION_ORDER) {
+        if (id === 'footer') continue
         const el = document.getElementById(id)
         if (!el) continue
         const top = el.getBoundingClientRect().top + window.scrollY
