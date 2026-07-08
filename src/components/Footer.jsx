@@ -31,7 +31,7 @@ export default function Footer({ onNavigate }) {
           <div className="footer-choice-row">
             <a
               className="footer-choice footer-choice--yes"
-              href="https://play.google.com/store/apps/details?id=com.ecopals"
+              href="https://play.google.com/store/apps/details?id=com.ecopals.greenverse&hl=en"
               rel="noopener noreferrer"
               target="_blank"
               onClick={() => playMenuSound('cta')}

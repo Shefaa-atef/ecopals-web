@@ -104,7 +104,7 @@ export default function HomePage() {
             <motion.a
               aria-label={isAr ? 'افتح إيكوبالز على جوجل بلاي' : 'Open EcoPals on Google Play'}
               className={`hero-google-play ${isAr ? 'hero-google-play--ar' : ''}`}
-              href="https://play.google.com/store/apps/details?id=com.ecopals"
+              href="https://play.google.com/store/apps/details?id=com.ecopals.greenverse&hl=en"
               rel="noopener noreferrer"
               target="_blank"
               onClick={() => playMenuSound('cta')}
