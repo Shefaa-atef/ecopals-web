@@ -79,7 +79,12 @@ function App() {
 
     didCheckInitialHashRef.current = true
 
-    if (!route.hash) return undefined
+    if (!route.hash) {
+      // behavior: 'instant' bypasses the global `scroll-behavior: smooth` (index.css) —
+      // this is a restoration fix-up, not a user-facing scroll, so it must not animate.
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      return undefined
+    }
 
     return scheduleHashScroll(route.hash, 'auto', [140, 620, 1400, 2400])
   }, [loading, route.hash, route.path])

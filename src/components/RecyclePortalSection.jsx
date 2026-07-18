@@ -26,13 +26,13 @@ const MONEY   = [money1,   money2,   money3,   money4,   money5]
 const copy = {
   en: {
     kicker: 'Recycle & Earn',
-    title: 'Turn Waste Into Rewards.',
+    title: 'Turn Waste Into Rewards',
     subtitle: 'Send recyclable items through EcoPals, complete recycling challenges, and watch your coins grow.',
   },
   ar: {
     kicker: 'إعادة التدوير واكسب',
-    title: 'حوّل النفايات إلى مكافآت.',
-    subtitle: 'أرسل المواد القابلة لإعادة التدوير عبر إيكوبالز، أكمل تحديات إعادة التدوير، وشاهد عملاتك تتزايد.',
+    title: 'حوّل النفايات إلى مكافآت',
+    subtitle: 'أرسل المواد القابلة لإعادة التدوير عبر إيكوبالز، أكمل تحديات إعادة التدوير، وشاهد اموالك تتزايد.',
   },
 }
 

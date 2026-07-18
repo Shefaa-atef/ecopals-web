@@ -211,7 +211,7 @@ export default function HomePage() {
               transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1], delay: 0.34 }}
             >
               {isAr
-                ? 'شوف أفعال الأصدقاء وتحدياتهم وتعليقاتهم وهي تتحول إلى أثر واضح داخل إيكوبالز.'
+                ? 'شاهد أفعال الأصدقاء وتحدياتهم وتعليقاتهم وهي تتحول إلى أثر واضح داخل إيكوبالز.'
                 : 'A live feed of eco actions, local challenges, comments, and progress from people making the planet a little brighter.'}
             </motion.p>
           </div>
